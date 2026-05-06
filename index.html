@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>鷸蚌 — 漁夫の利 | Pinda Lab</title>
+<meta name="description" content="2026年5月3日、バンクーバーで起きた『サギの爪が18cm牡蠣に閉じ込められた』ニュースは、2300年前の故事『鷸蚌相争・漁夫の利』そのものだった。離す勇気を3分で知る、墨絵風のブラウザゲーム。">
+<meta property="og:title" content="鷸蚌 — Heron and Oyster">
+<meta property="og:description" content="A 2026 news story meets a 2300-year-old fable. Clinging builds the trap. Letting go is the way out.">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;font-family:'Hiragino Mincho ProN','Yu Mincho',serif;user-select:none;background:#f4ede0;color:#1a1a1a}
+canvas{position:fixed;inset:0;z-index:0;display:block;touch-action:none}
+
+/* ── Lang switch ── */
+.lang-switch{position:fixed;top:max(10px,env(safe-area-inset-top));right:10px;display:flex;gap:2px;background:rgba(244,237,224,0.85);border:1px solid rgba(0,0,0,0.15);border-radius:8px;padding:3px;z-index:60;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:opacity 0.3s}
+.lang-switch.dim{opacity:0.25}
+.lang-switch.dim:hover{opacity:1}
+.lang-btn{background:transparent;border:none;color:rgba(0,0,0,0.4);font-size:11px;font-weight:700;letter-spacing:1px;padding:5px 9px;border-radius:5px;cursor:pointer;font-family:inherit}
+.lang-btn.active{background:#1a1a1a;color:#f4ede0}
+
+/* ── HUD ── */
+.hud{position:fixed;top:max(10px,env(safe-area-inset-top));left:0;right:0;display:flex;justify-content:space-between;padding:0 14px;pointer-events:none;z-index:5;font-feature-settings:"tnum"}
+.hud-block{display:flex;flex-direction:column;gap:1px}
+.hud-block.right{align-items:flex-end;margin-right:74px}
+.hud-label{font-size:10px;letter-spacing:2px;color:rgba(0,0,0,0.45);font-weight:600}
+.hud-value{font-size:24px;font-weight:800;color:#1a1a1a;line-height:1;font-variant-numeric:tabular-nums;font-family:'Hiragino Mincho ProN',serif}
+.hud-value.warn{color:#7c1d1d}
+.hud-sub{font-size:10px;color:rgba(0,0,0,0.5);margin-top:1px}
+
+/* tide bar bottom */
+.tide-bar{position:fixed;bottom:0;left:0;right:0;height:3px;z-index:6;background:rgba(0,0,0,0.06)}
+.tide-fill{height:100%;width:0%;background:linear-gradient(90deg,#3d6f8c,#2c5a7a);transition:width 0.2s linear}
+
+/* fisherman warn */
+.fisherman-warn{position:fixed;top:max(60px,calc(env(safe-area-inset-top) + 56px));left:50%;background:rgba(124,29,29,0.94);color:#f4ede0;padding:7px 16px;border-radius:20px;font-size:11px;font-weight:800;letter-spacing:2px;z-index:9;pointer-events:none;box-shadow:0 4px 16px rgba(124,29,29,0.4);opacity:0;transform:translate(-50%,-8px) scale(0.92);transition:opacity 0.35s ease,transform 0.35s cubic-bezier(0.34,1.56,0.64,1);will-change:opacity,transform}
+.fisherman-warn.show{opacity:1;transform:translate(-50%,0) scale(1);animation:warnPulse 1.4s ease-in-out infinite}
+@keyframes warnPulse{0%,100%{box-shadow:0 4px 16px rgba(124,29,29,0.4)}50%{box-shadow:0 4px 24px rgba(124,29,29,0.85)}}
+
+/* ── Trap dialog (overlay above canvas) ── */
+.trap-ui{position:fixed;left:50%;top:54%;transform:translate(-50%,-50%);z-index:8;display:none;flex-direction:column;align-items:center;gap:14px;text-align:center;pointer-events:none}
+.trap-ui.show{display:flex}
+.trap-msg{font-size:16px;font-weight:800;color:#7c1d1d;background:rgba(244,237,224,0.92);padding:8px 18px;border-radius:24px;letter-spacing:1px;border:1px solid rgba(124,29,29,0.3);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.trap-btn{background:#1a1a1a;color:#f4ede0;border:none;padding:18px 56px;border-radius:60px;font-size:22px;font-weight:800;cursor:pointer;font-family:inherit;letter-spacing:6px;box-shadow:0 6px 0 #000,0 12px 24px rgba(0,0,0,0.3);transition:transform 0.08s,box-shadow 0.08s;pointer-events:auto}
+.trap-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #000,0 6px 12px rgba(0,0,0,0.3)}
+
+/* trap counter */
+.trap-counter{position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:7;font-size:64px;font-weight:900;color:rgba(124,29,29,0.85);font-variant-numeric:tabular-nums;display:none;text-shadow:0 4px 24px rgba(244,237,224,0.6),0 0 4px rgba(244,237,224,1);font-family:'Hiragino Mincho ProN',serif;pointer-events:none}
+.trap-counter.show{display:block}
+
+/* ── Score popup ── */
+.score-pop{position:fixed;font-size:20px;font-weight:800;pointer-events:none;z-index:7;color:#2c5a7a;font-family:'Hiragino Mincho ProN',serif;animation:pop 0.9s ease-out forwards}
+.score-pop.miss{color:#7c1d1d}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,0) scale(0.7)}20%{opacity:1;transform:translate(-50%,-12px) scale(1.2)}100%{opacity:0;transform:translate(-50%,-44px) scale(0.9)}}
+
+/* ── Banner (intro) ── */
+.banner{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;padding:24px;background:linear-gradient(180deg,#f4ede0 0%,#ebe0c8 100%);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.banner-content{position:relative;max-width:480px;width:100%;text-align:center;padding:30px 0}
+.banner-mark{font-size:18px;color:rgba(0,0,0,0.5);letter-spacing:8px;margin-bottom:6px;font-weight:600}
+.banner h1{font-size:54px;font-weight:900;color:#1a1a1a;margin-bottom:6px;letter-spacing:8px;font-family:'Hiragino Mincho ProN',serif;line-height:1}
+.banner h2{font-size:14px;color:rgba(0,0,0,0.55);font-weight:600;margin-bottom:30px;letter-spacing:3px}
+.news-block{background:rgba(255,255,255,0.6);border-left:3px solid #2c5a7a;padding:14px 18px;margin-bottom:18px;text-align:left;border-radius:2px}
+.news-date{font-size:10px;letter-spacing:2px;color:#2c5a7a;font-weight:800;margin-bottom:6px}
+.news-text{font-size:13px;color:#1a1a1a;line-height:1.7;font-weight:500}
+.fable-block{background:rgba(255,255,255,0.4);border-left:3px solid #7c1d1d;padding:14px 18px;margin-bottom:24px;text-align:left;border-radius:2px}
+.fable-date{font-size:10px;letter-spacing:2px;color:#7c1d1d;font-weight:800;margin-bottom:6px}
+.fable-text{font-size:13px;color:#1a1a1a;line-height:1.7;font-weight:500;font-family:'Hiragino Mincho ProN',serif}
+.fable-text em{font-style:normal;color:#7c1d1d;font-weight:700}
+.banner-rule{font-size:12px;color:rgba(0,0,0,0.6);line-height:1.8;margin-bottom:24px;text-align:left;background:rgba(0,0,0,0.03);padding:14px 18px;border-radius:6px}
+.banner-rule b{color:#1a1a1a;font-weight:800}
+.banner button{background:#1a1a1a;color:#f4ede0;border:none;padding:16px 60px;border-radius:60px;font-size:17px;font-weight:800;cursor:pointer;font-family:inherit;letter-spacing:4px;box-shadow:0 4px 0 #000,0 10px 20px rgba(0,0,0,0.2);transition:transform 0.1s}
+.banner button:active{transform:translateY(3px);box-shadow:0 1px 0 #000,0 4px 12px rgba(0,0,0,0.2)}
+.banner-credit{font-size:10px;color:rgba(0,0,0,0.35);margin-top:18px;line-height:1.7}
+
+/* ── Result ── */
+.result{position:fixed;inset:0;z-index:30;padding:24px;background:linear-gradient(180deg,#f4ede0 0%,#ebe0c8 100%);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none}
+.result.show{display:block}
+.result-content{max-width:480px;margin:0 auto;text-align:center;padding:30px 0 60px}
+.result-mark{font-size:14px;letter-spacing:6px;color:rgba(0,0,0,0.45);margin-bottom:6px;font-weight:600}
+.result h2{font-size:38px;font-weight:900;color:#1a1a1a;margin-bottom:24px;letter-spacing:6px}
+.result-score{font-size:64px;font-weight:900;color:#2c5a7a;margin-bottom:4px;font-variant-numeric:tabular-nums;line-height:1}
+.result-score-label{font-size:11px;letter-spacing:3px;color:rgba(0,0,0,0.5);font-weight:700;margin-bottom:28px}
+
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+.stat-cell{background:rgba(255,255,255,0.55);padding:12px 10px;border-radius:8px;text-align:center}
+.stat-num{font-size:24px;font-weight:800;color:#1a1a1a;line-height:1;font-variant-numeric:tabular-nums}
+.stat-num.warn{color:#7c1d1d}
+.stat-lbl{font-size:9px;letter-spacing:1.5px;color:rgba(0,0,0,0.5);font-weight:700;margin-top:6px}
+
+.compare-box{background:rgba(0,0,0,0.04);border-radius:10px;padding:18px;margin-bottom:24px;text-align:left}
+.compare-h{font-size:11px;letter-spacing:2px;color:rgba(0,0,0,0.55);font-weight:800;margin-bottom:8px}
+.compare-line{font-size:13px;color:#1a1a1a;line-height:1.7;margin-bottom:6px}
+.compare-line:last-child{margin-bottom:0}
+.compare-line b{font-weight:800;color:#7c1d1d;font-variant-numeric:tabular-nums}
+.compare-line b.gain{color:#2c5a7a}
+
+.insight-box{background:rgba(124,29,29,0.05);border:1px solid rgba(124,29,29,0.2);border-left:3px solid #7c1d1d;padding:18px;margin-bottom:24px;text-align:left;border-radius:4px}
+.insight-h{font-size:11px;letter-spacing:2px;color:#7c1d1d;font-weight:800;margin-bottom:10px}
+.insight-quote{font-size:18px;font-weight:800;color:#1a1a1a;line-height:1.5;margin-bottom:8px;font-family:'Hiragino Mincho ProN',serif;letter-spacing:2px}
+.insight-text{font-size:13px;color:rgba(0,0,0,0.78);line-height:1.85}
+
+.epilogue{background:rgba(44,90,122,0.06);border:1px solid rgba(44,90,122,0.2);border-radius:8px;padding:14px 18px;margin-bottom:24px;text-align:left}
+.epilogue-h{font-size:10px;letter-spacing:2px;color:#2c5a7a;font-weight:800;margin-bottom:6px}
+.epilogue-text{font-size:12px;color:rgba(0,0,0,0.78);line-height:1.85}
+
+.result-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.result-btn{background:#1a1a1a;color:#f4ede0;border:none;padding:13px 32px;border-radius:40px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;letter-spacing:2px}
+.result-btn.alt{background:transparent;color:#1a1a1a;border:1px solid #1a1a1a}
+
+.hidden{display:none!important}
+
+.foot{position:fixed;bottom:6px;left:0;right:0;text-align:center;font-size:9px;color:rgba(0,0,0,0.3);z-index:25;pointer-events:none;font-family:'Hiragino Mincho ProN',serif;letter-spacing:2px}
+
+@media(max-width:520px){
+  .banner h1{font-size:42px;letter-spacing:6px}
+  .banner-mark{font-size:14px;letter-spacing:6px}
+  .result h2{font-size:30px;letter-spacing:4px}
+  .result-score{font-size:50px}
+  .hud-value{font-size:20px}
+  .trap-counter{font-size:52px}
+  .trap-btn{padding:16px 44px;font-size:19px}
+}
+@media(max-height:620px){
+  .banner{padding:14px}
+  .banner-content{padding:14px 0}
+  .banner-mark{margin-bottom:4px}
+  .banner h1{font-size:36px;margin-bottom:4px}
+  .banner h2{margin-bottom:18px}
+  .news-block,.fable-block{padding:10px 14px;margin-bottom:12px}
+  .banner-rule{padding:10px 14px;margin-bottom:16px}
+  .banner button{padding:13px 44px}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="lang-switch">
+  <button class="lang-btn active" data-lang="ja">JP</button>
+  <button class="lang-btn" data-lang="en">EN</button>
+</div>
+
+<!-- HUD -->
+<div class="hud hidden" id="hud">
+  <div class="hud-block">
+    <div class="hud-label" data-i18n="hudScore">SCORE</div>
+    <div class="hud-value" id="scoreVal">0</div>
+    <div class="hud-sub" id="caughtSub" data-i18n="caughtSub">小さな牡蠣 0</div>
+  </div>
+  <div class="hud-block right">
+    <div class="hud-label" data-i18n="hudTime">TIDE</div>
+    <div class="hud-value" id="timeVal">90</div>
+    <div class="hud-sub" id="fisherSub" data-i18n="fisherSub">漁夫 遠い</div>
+  </div>
+</div>
+<div class="tide-bar"><div class="tide-fill" id="tideFill"></div></div>
+
+<!-- Fisherman warning -->
+<div class="fisherman-warn" id="fisherWarn" data-i18n="fisherWarn">漁夫が来る</div>
+
+<!-- Trap counter -->
+<div class="trap-counter" id="trapCounter">5</div>
+
+<!-- Trap dialog -->
+<div class="trap-ui" id="trapUi">
+  <div class="trap-msg" data-i18n="trapMsg">爪が挟まれた</div>
+  <button class="trap-btn" id="trapBtn" data-i18n="letGo">離す</button>
+</div>
+
+<!-- Banner (intro) -->
+<div class="banner" id="banner">
+  <div class="banner-content">
+    <div class="banner-mark" data-i18n="bannerMark">鷸　蚌</div>
+    <h1 data-i18n="bannerH1">鷸蚌</h1>
+    <h2 data-i18n="bannerH2">— 漁夫の利 —</h2>
+
+    <div class="news-block">
+      <div class="news-date" data-i18n="newsDate">2026.05.03 ／ バンクーバー・スタンレーパーク</div>
+      <div class="news-text" data-i18n="newsText">アオサギが石に挟まれている、と通報があった。救助隊が駆けつけてみると、それは石ではなかった——18センチの巨大な牡蠣だった。獣医は牡蠣の貝殻に魚用麻酔を注入し、ようやくサギの爪を解放した。サギは指一本を切断するも、回復に向かっている。</div>
+    </div>
+
+    <div class="fable-block">
+      <div class="fable-date" data-i18n="fableDate">紀元前3世紀 ／ 戦国策・燕策二</div>
+      <div class="fable-text" data-i18n="fableText">『<em>鷸</em>（しぎ）が<em>蚌</em>（はまぐり）を啄もうとした。蚌は殻を閉じ、鷸の嘴を挟んだ。鷸は言う：「今日も明日も雨が降らねば、お前は干からびて死ぬ」。蚌は言う：「今日も明日もお前を放さねば、お前も飢えて死ぬ」。両者が譲らぬ間に、漁夫が通りかかり、両方を捕らえた』。</div>
+    </div>
+
+    <div class="banner-rule">
+      <b data-i18n="ruleH">あそびかた</b><br>
+      <span data-i18n="ruleBody">あなたはサギ。打ち寄せる牡蠣を、タップで啄む。<br>小さな牡蠣は <b>+10</b>。だが大きな牡蠣を啄むと、爪が挟まれて動けなくなる。<br>挟まれている間も、<b>潮は満ち、漁夫は近づく</b>。<b>「離す」</b>を押せば、すぐに自由になる。</span>
+    </div>
+
+    <button id="startBtn" data-i18n="startBtn">タップで始める</button>
+
+    <div class="banner-credit" data-i18n="credit">事実は CBC News / UPI 報道に基づく ／ 故事は『戦国策』 燕策第二<br>Pinda Lab · 2026</div>
+  </div>
+</div>
+
+<!-- Result -->
+<div class="result" id="result">
+  <div class="result-content">
+    <div class="result-mark" data-i18n="resultMark">結　果</div>
+    <h2 data-i18n="resultH2">海が引いた</h2>
+
+    <div class="result-score" id="finalScore">0</div>
+    <div class="result-score-label" data-i18n="finalScoreLabel">FINAL SCORE</div>
+
+    <div class="stat-grid">
+      <div class="stat-cell">
+        <div class="stat-num" id="statSmall">0</div>
+        <div class="stat-lbl" data-i18n="statSmall">小さな牡蠣</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num warn" id="statTrapped">0</div>
+        <div class="stat-lbl" data-i18n="statTrapped">挟まれた回数</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num" id="statStuckTime">0</div>
+        <div class="stat-lbl" data-i18n="statStuckTime">挟まれた秒数</div>
+      </div>
+      <div class="stat-cell">
+        <div class="stat-num" id="statReleased">0</div>
+        <div class="stat-lbl" data-i18n="statReleased">離した回数</div>
+      </div>
+    </div>
+
+    <div class="compare-box">
+      <div class="compare-h" data-i18n="compareH">挟まれていた間、海では──</div>
+      <div class="compare-line" id="compareL1">あなたは <b id="missCount">0</b> 個の小さな牡蠣を見送った。</div>
+      <div class="compare-line" id="compareL2">逃した点：<b id="missPts">0</b>。実際の点：<b class="gain" id="actualPts">0</b>。</div>
+      <div class="compare-line" id="verdict">──執着の代償。</div>
+    </div>
+
+    <div class="insight-box">
+      <div class="insight-h" data-i18n="insightH">気づき</div>
+      <div class="insight-quote" data-i18n="insightQuote">鷸蚌相争、漁夫の利あり</div>
+      <div class="insight-text" id="insightText" data-i18n="insightText">サギも蚌も、相手を放せば生きていた。だが二者は互いに譲らず、第三者に拐われた。<br><br>2300年前の物語が言うのは、相手を倒すより、<b>離す勇気</b>のほうが先に必要だ、ということ。<br><br>2026年のサギは、運良く獣医に助けられた。物語のサギは、漁夫に獲られた。あなたの牡蠣は、どちらだった？</div>
+    </div>
+
+    <div class="epilogue">
+      <div class="epilogue-h" data-i18n="epilogueH">後日談</div>
+      <div class="epilogue-text" data-i18n="epilogueText">スタンレーパークのアオサギは、ウォルトン獣医が牡蠣の殻に魚用麻酔を注射し、こじ開けて救出された。爪先を一本失ったが、回復見込み。CBC・UPI 等が報じた。</div>
+    </div>
+
+    <div class="result-btns">
+      <button class="result-btn" id="againBtn" data-i18n="againBtn">もう一度</button>
+      <button class="result-btn alt" id="hubBtn" data-i18n="hubBtn">他のゲーム</button>
+    </div>
+  </div>
+</div>
+
+<div class="foot" data-i18n="foot">鷸蚌相争、漁夫の利</div>
+
+<script>
+// ─────────────────────────────────────────────────────────
+// I18N
+// ─────────────────────────────────────────────────────────
+const I18N = {
+  ja: {
+    hudScore:"SCORE", hudTime:"TIDE",
+    caughtSub:"小さな牡蠣 0", fisherSub:"漁夫 遠い",
+    fisherWarn:"漁夫が来る",
+    trapMsg:"爪が挟まれた", letGo:"離す",
+    bannerMark:"鷸　蚌",
+    bannerH1:"鷸蚌", bannerH2:"— 漁夫の利 —",
+    newsDate:"2026.05.03 ／ バンクーバー・スタンレーパーク",
+    newsText:"アオサギが石に挟まれている、と通報があった。救助隊が駆けつけてみると、それは石ではなかった——18センチの巨大な牡蠣だった。獣医は牡蠣の貝殻に魚用麻酔を注入し、ようやくサギの爪を解放した。サギは指一本を切断するも、回復に向かっている。",
+    fableDate:"紀元前3世紀 ／ 戦国策・燕策二",
+    fableText:"『<em>鷸</em>（しぎ）が<em>蚌</em>（はまぐり）を啄もうとした。蚌は殻を閉じ、鷸の嘴を挟んだ。鷸は言う：「今日も明日も雨が降らねば、お前は干からびて死ぬ」。蚌は言う：「今日も明日もお前を放さねば、お前も飢えて死ぬ」。両者が譲らぬ間に、漁夫が通りかかり、両方を捕らえた』。",
+    ruleH:"あそびかた",
+    ruleBody:"あなたはサギ。打ち寄せる牡蠣を、タップで啄む。<br>小さな牡蠣は <b>+10</b>。だが大きな牡蠣を啄むと、爪が挟まれて動けなくなる。<br>挟まれている間も、<b>潮は満ち、漁夫は近づく</b>。<b>「離す」</b>を押せば、すぐに自由になる。",
+    startBtn:"タップで始める",
+    credit:"事実は CBC News / UPI 報道に基づく ／ 故事は『戦国策』 燕策第二<br>Pinda Lab · 2026",
+    resultMark:"結　果", resultH2:"海が引いた", finalScoreLabel:"FINAL SCORE",
+    statSmall:"小さな牡蠣", statTrapped:"挟まれた回数", statStuckTime:"挟まれた秒数", statReleased:"離した回数",
+    compareH:"挟まれていた間、海では──",
+    compareL1:"あなたは <b>{m}</b> 個の小さな牡蠣を見送った。",
+    compareL2:"逃した点：<b>{p}</b>。実際の点：<b class=\"gain\">{a}</b>。",
+    insightH:"気づき", insightQuote:"鷸蚌相争、漁夫の利あり",
+    insightText:"サギも蚌も、相手を放せば生きていた。だが二者は互いに譲らず、第三者に拐われた。<br><br>2300年前の物語が言うのは、相手を倒すより、<b>離す勇気</b>のほうが先に必要だ、ということ。<br><br>2026年のサギは、運良く獣医に助けられた。物語のサギは、漁夫に獲られた。あなたの牡蠣は、どちらだった？",
+    epilogueH:"後日談",
+    epilogueText:"スタンレーパークのアオサギは、ウォルトン獣医が牡蠣の殻に魚用麻酔を注射し、こじ開けて救出された。爪先を一本失ったが、回復見込み。CBC・UPI 等が報じた。",
+    againBtn:"もう一度", hubBtn:"他のゲーム",
+    foot:"鷸蚌相争、漁夫の利",
+    // dynamic strings
+    fisherFar:"漁夫 遠い", fisherNear:"漁夫 接近", fisherClose:"漁夫 すぐそこ",
+    capturedTitle:"漁夫に獲られた", endTimeTitle:"海が引いた",
+    verdictRelease0:"あなたは一度も離さなかった。",
+    verdictReleaseSome:"あなたは時に離した。学習している。",
+    verdictReleaseAll:"あなたは全て離した。賢明な判断。",
+    verdictNoTrap:"あなたは大きな牡蠣を一度も握らなかった。慎重なサギだ。",
+    verdictCaught:"漁夫に獲られた。離す機会を逃した。",
+  },
+  en: {
+    hudScore:"SCORE", hudTime:"TIDE",
+    caughtSub:"Small oysters: 0", fisherSub:"Fisher: distant",
+    fisherWarn:"FISHER APPROACHING",
+    trapMsg:"Your talon is caught", letGo:"LET GO",
+    bannerMark:"HERON · CLAM",
+    bannerH1:"Heron & Clam", bannerH2:"— The Fisher's Gain —",
+    newsDate:"May 3, 2026 / Stanley Park, Vancouver",
+    newsText:"A blue heron was reported with its leg caught between rocks. When rescuers arrived, the rocks weren't rocks at all — they were the two halves of an 18-cm giant oyster. A vet injected fish anesthetic into the shell to pry it open and free the heron's talon. The bird will lose one toe but is expected to recover.",
+    fableDate:"3rd century BCE / Stratagems of the Warring States, Yan II",
+    fableText:"\"A <em>snipe</em> tried to peck a <em>clam</em>. The clam clamped shut, gripping the snipe's beak. The snipe said: 'If it doesn't rain today or tomorrow, you'll dry up and die.' The clam said: 'If I don't let go today or tomorrow, you'll starve and die.' Neither yielded. A fisherman came along and caught them both.\"",
+    ruleH:"How to play",
+    ruleBody:"You are the heron. Tap incoming oysters to peck.<br>Small oysters: <b>+10</b>. But pecking a large one <b>traps your talon</b>.<br>While trapped, the <b>tide rises and the fisher approaches</b>. Press <b>LET GO</b> to free yourself instantly.",
+    startBtn:"TAP TO BEGIN",
+    credit:"Facts via CBC News & UPI reporting · Fable from Zhanguo Ce, Yan II<br>Pinda Lab · 2026",
+    resultMark:"RESULT", resultH2:"The tide receded", finalScoreLabel:"FINAL SCORE",
+    statSmall:"Small oysters", statTrapped:"Times trapped", statStuckTime:"Seconds stuck", statReleased:"Times let go",
+    compareH:"While you were trapped, in the sea —",
+    compareL1:"You let <b>{m}</b> small oysters drift past.",
+    compareL2:"Lost points: <b>{p}</b>. Actual score: <b class=\"gain\">{a}</b>.",
+    insightH:"INSIGHT", insightQuote:"While they fought, the fisher walked away with both",
+    insightText:"Both the snipe and the clam would have lived, had either let go. Neither yielded; both were taken.<br><br>The 2300-year-old story says: before you can defeat the other, you need the <b>courage to let go</b>.<br><br>The 2026 heron got lucky — a vet saved it. The fable's snipe did not. Which one was your oyster?",
+    epilogueH:"Aftermath",
+    epilogueText:"Vet Adrian Walton at the Dewdney Animal Hospital injected fish anesthetic into the oyster's shell, pried it open, and freed the heron. It will lose one toe but is expected to fully recover. Reported by CBC, UPI and others.",
+    againBtn:"PLAY AGAIN", hubBtn:"OTHER GAMES",
+    foot:"While they fought, the fisher gained",
+    fisherFar:"Fisher: distant", fisherNear:"Fisher: near", fisherClose:"Fisher: close",
+    capturedTitle:"Taken by the fisherman", endTimeTitle:"The tide receded",
+    verdictRelease0:"You never let go once.",
+    verdictReleaseSome:"You let go some of the time. Learning.",
+    verdictReleaseAll:"You let go every time. Wise heron.",
+    verdictNoTrap:"You never grabbed a giant. Cautious heron.",
+    verdictCaught:"Taken by the fisher. The chance to let go was missed.",
+  }
+};
+let lang = (navigator.language||'ja').startsWith('ja') ? 'ja' : 'en';
+function applyLang(L){
+  lang = L;
+  const d = I18N[L];
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k = el.getAttribute('data-i18n');
+    if (d[k] !== undefined) el.innerHTML = d[k];
+  });
+  document.querySelectorAll('.lang-btn').forEach(b=>b.classList.toggle('active', b.dataset.lang===L));
+  document.documentElement.lang = (L==='ja') ? 'ja' : 'en';
+}
+document.querySelectorAll('.lang-btn').forEach(b=>b.addEventListener('click',()=>applyLang(b.dataset.lang)));
+
+// ─────────────────────────────────────────────────────────
+// Canvas + state
+// ─────────────────────────────────────────────────────────
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  cvs.width = W*DPR; cvs.height = H*DPR;
+  cvs.style.width = W+'px'; cvs.style.height = H+'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
+resize();
+
+const STATE = {
+  phase:'banner', // banner | playing | trapped | result
+  score:0,
+  small:0,
+  trapped:0,
+  released:0,
+  stuckMs:0,
+  // tide
+  totalMs: 90000,
+  elapsedMs:0,
+  // fisher progress 0..1 (1 = caught)
+  fisher:0,
+  // current trap
+  trapStart:0,
+  trapMissed:0,
+  trapMissedPts:0,
+  totalMissed:0,
+  totalMissedPts:0,
+  caughtByFisher:false,
+  // entities
+  oysters:[],
+  ripples:[],
+  pops:[],
+  // heron
+  heron:{x:0,y:0,peckPhase:0,peckTargetX:0,peckTargetY:0,peckActive:false,peckProgress:0,bobPhase:0},
+};
+
+// ─────────────────────────────────────────────────────────
+// Heron coordinates and brush utilities
+// ─────────────────────────────────────────────────────────
+function setHeronPos(){
+  STATE.heron.x = W*0.18;
+  STATE.heron.y = H*0.62;
+}
+function getWaterTopY(){ return H*0.58; }
+function getShoreY(){ return H*0.66; } // leg termination line (water surface where bird stands)
+
+// Brush stroke: a slightly tapered line using overlapping circles
+function brushLine(ax,ay,bx,by,wA,wB,col){
+  const steps = Math.max(6, Math.ceil(Math.hypot(bx-ax,by-ay)/2));
+  for (let i=0;i<=steps;i++){
+    const t = i/steps;
+    const x = ax + (bx-ax)*t;
+    const y = ay + (by-ay)*t;
+    const r = wA + (wB-wA)*t;
+    ctx.beginPath();
+    ctx.fillStyle = col;
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// Background painting
+// ─────────────────────────────────────────────────────────
+const cloudSeeds = [];
+for (let i=0;i<6;i++) cloudSeeds.push({x:Math.random(),y:Math.random()*0.25, r:0.04+Math.random()*0.06});
+
+function drawBackground(){
+  // paper (cream)
+  ctx.fillStyle = '#f4ede0';
+  ctx.fillRect(0,0,W,H);
+
+  // soft sky wash (top)
+  const skyGrd = ctx.createLinearGradient(0,0,0,H*0.55);
+  skyGrd.addColorStop(0,'rgba(180,160,130,0.04)');
+  skyGrd.addColorStop(1,'rgba(140,120,100,0.0)');
+  ctx.fillStyle = skyGrd;
+  ctx.fillRect(0,0,W,H*0.55);
+
+  // distant clouds (light brush)
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  cloudSeeds.forEach(c=>{
+    const drift = (performance.now()/40000)*W;
+    const cx = ((c.x*W + drift) % (W+200)) - 100;
+    const cy = c.y*H*0.9 + H*0.06;
+    const cr = c.r*W*0.7;
+    ctx.beginPath();
+    ctx.ellipse(cx,cy,cr,cr*0.32,0,0,Math.PI*2);
+    ctx.fill();
+  });
+
+  // distant sumi-e mountain (back ridge, very pale)
+  ctx.fillStyle = 'rgba(80,80,90,0.08)';
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.50);
+  ctx.lineTo(W*0.10, H*0.42);
+  ctx.lineTo(W*0.22, H*0.46);
+  ctx.lineTo(W*0.36, H*0.39);
+  ctx.lineTo(W*0.50, H*0.45);
+  ctx.lineTo(W*0.66, H*0.40);
+  ctx.lineTo(W*0.82, H*0.46);
+  ctx.lineTo(W, H*0.42);
+  ctx.lineTo(W, H*0.55);
+  ctx.lineTo(0, H*0.55);
+  ctx.closePath();
+  ctx.fill();
+
+  // closer mountain ridge (darker)
+  ctx.fillStyle = 'rgba(50,55,65,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(0, H*0.55);
+  ctx.lineTo(W*0.18, H*0.48);
+  ctx.lineTo(W*0.32, H*0.51);
+  ctx.lineTo(W*0.48, H*0.46);
+  ctx.lineTo(W*0.62, H*0.50);
+  ctx.lineTo(W*0.80, H*0.47);
+  ctx.lineTo(W, H*0.51);
+  ctx.lineTo(W, H*0.58);
+  ctx.lineTo(0, H*0.58);
+  ctx.closePath();
+  ctx.fill();
+
+  // water surface: subtle gradient + horizon line
+  const waterTop = getWaterTopY();
+  const wgrd = ctx.createLinearGradient(0,waterTop,0,H);
+  wgrd.addColorStop(0,'rgba(110,140,160,0.18)');
+  wgrd.addColorStop(0.4,'rgba(90,120,145,0.22)');
+  wgrd.addColorStop(1,'rgba(60,90,115,0.30)');
+  ctx.fillStyle = wgrd;
+  ctx.fillRect(0,waterTop,W,H-waterTop);
+
+  // horizontal water reflections (subtle wave brush strokes)
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1;
+  const t = performance.now()/1200;
+  for (let i=0;i<8;i++){
+    const y = waterTop + 18 + i*((H-waterTop-18)/8);
+    const off = Math.sin(t + i*0.7)*8;
+    ctx.beginPath();
+    ctx.moveTo(off, y);
+    ctx.bezierCurveTo(W*0.3+off, y-1, W*0.6-off, y+1, W, y+ Math.sin(t+i)*1.5);
+    ctx.stroke();
+  }
+
+  // tide rising — darker overlay from bottom
+  const tideHeight = (STATE.elapsedMs/STATE.totalMs)*H*0.10;
+  if (tideHeight>0){
+    ctx.fillStyle = 'rgba(44,80,110,0.18)';
+    ctx.fillRect(0, H-tideHeight, W, tideHeight);
+  }
+
+  // shoreline / sandbar — pale band where heron stands
+  const shoreY = getShoreY();
+  ctx.fillStyle = 'rgba(220,200,170,0.55)';
+  ctx.beginPath();
+  ctx.ellipse(W*0.20, shoreY+4, W*0.30, 14, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // shoreline brush dashes
+  ctx.fillStyle = 'rgba(0,0,0,0.13)';
+  for (let i=0;i<12;i++){
+    const x = (i/12)*W + Math.sin(performance.now()/2400+i)*1.5;
+    const y = shoreY + Math.sin(i*1.8)*1.5;
+    ctx.beginPath();
+    ctx.ellipse(x,y, 22+Math.sin(i*0.7)*7, 1.2, 0, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// Heron drawing (sumi-e style)
+// ─────────────────────────────────────────────────────────
+function drawHeron(){
+  const h = STATE.heron;
+  h.bobPhase += 0.02;
+  const bob = Math.sin(h.bobPhase)*1.2;
+  const x = h.x;
+  const y = h.y + bob;
+  const ink = STATE.phase==='trapped' ? 'rgba(110,30,30,0.94)' : 'rgba(28,32,40,0.94)';
+
+  ctx.save();
+
+  // legs — bird stands in shallow water, legs end at shoreY
+  const legBottom = getShoreY() + 4;
+  // back leg (slightly forward in trapped state visually)
+  brushLine(x-3, y+8, x-5, legBottom, 2.0, 1.4, ink);
+  // front leg
+  brushLine(x+4, y+8, x+6, legBottom, 2.0, 1.4, ink);
+  // small foot dots (talons in water)
+  ctx.beginPath(); ctx.fillStyle = ink;
+  ctx.arc(x-5, legBottom, 2.2, 0, Math.PI*2); ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x+6, legBottom, 2.2, 0, Math.PI*2); ctx.fill();
+
+  // ── Trapped: oyster clamped onto front talon ──
+  if (STATE.phase==='trapped'){
+    const tx = x+6, ty = legBottom+1;
+    // oyster halves
+    ctx.fillStyle = 'rgba(60,45,28,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(tx+2, ty-4, 14, 7, 0.05, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(95,72,38,0.95)';
+    ctx.beginPath();
+    ctx.ellipse(tx+2, ty+4, 14, 7, -0.05, 0, Math.PI*2);
+    ctx.fill();
+    // ridge highlights
+    ctx.fillStyle = 'rgba(255,220,150,0.5)';
+    ctx.beginPath();
+    ctx.ellipse(tx-2, ty-5, 4, 1.2, 0.05, 0, Math.PI*2);
+    ctx.fill();
+    // tension lines (red)
+    ctx.strokeStyle = 'rgba(124,29,29,0.55)';
+    ctx.lineWidth = 1.2;
+    for (let i=0;i<3;i++){
+      const aa = -0.4 + i*0.4;
+      ctx.beginPath();
+      ctx.moveTo(tx-12+Math.cos(aa)*16, ty+Math.sin(aa)*8);
+      ctx.lineTo(tx-12+Math.cos(aa)*22, ty+Math.sin(aa)*14);
+      ctx.stroke();
+    }
+  }
+
+  // ── Body: large elegant ellipse ──
+  ctx.beginPath();
+  ctx.fillStyle = ink;
+  ctx.ellipse(x, y, 26, 16, -0.18, 0, Math.PI*2);
+  ctx.fill();
+
+  // body inner texture (lighter brush)
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  ctx.ellipse(x-3, y-4, 18, 8, -0.18, 0, Math.PI*2);
+  ctx.fill();
+
+  // tail plumes — sweeping back
+  brushLine(x-18, y-6, x-40, y+2, 4.5, 0.8, ink);
+  brushLine(x-16, y+2, x-36, y+8, 4, 0.6, ink);
+  brushLine(x-14, y-2, x-32, y-6, 3.5, 0.5, ink);
+
+  // wing fold crescent
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  ctx.ellipse(x-2, y-3, 16, 7, -0.18, 0, Math.PI*2);
+  ctx.fill();
+  // wing edge
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x-2, y-2, 18, 9, -0.18, 0.4, Math.PI*0.95);
+  ctx.stroke();
+
+  // ── Neck + head with peck animation ──
+  let neckAngle = -1.2; // up-forward (toward sky)
+  let neckLen = 38;
+  let beakExtra = 0;
+  if (h.peckActive){
+    h.peckProgress += 0.10;
+    if (h.peckProgress >= 1){
+      h.peckActive = false;
+      h.peckProgress = 0;
+    } else {
+      const p = h.peckProgress;
+      const dive = p<0.4 ? p/0.4 : (1-(p-0.4)/0.6);
+      neckAngle = -1.2 + dive*2.0; // swings down to forward
+      beakExtra = dive*22;
+      neckLen = 38 - dive*14;
+    }
+  } else if (STATE.phase==='trapped'){
+    neckAngle = 1.0; // looking down at trapped foot
+    neckLen = 30;
+  }
+
+  const nx0 = x+12, ny0 = y-12;
+  const nx1 = nx0 + Math.cos(neckAngle)*neckLen;
+  const ny1 = ny0 + Math.sin(neckAngle)*neckLen;
+  // S-curve neck via two segments
+  const cx = nx0 + Math.cos(neckAngle-0.25)*neckLen*0.6;
+  const cy = ny0 + Math.sin(neckAngle-0.25)*neckLen*0.6;
+  brushLine(nx0, ny0, cx, cy, 5, 3.5, ink);
+  brushLine(cx, cy, nx1, ny1, 3.5, 2.6, ink);
+
+  // head
+  ctx.beginPath();
+  ctx.fillStyle = ink;
+  ctx.arc(nx1, ny1, 6, 0, Math.PI*2);
+  ctx.fill();
+
+  // crest plume (blue heron style)
+  if (STATE.phase!=='trapped'){
+    brushLine(nx1-2, ny1-5, nx1-10, ny1-12, 1.6, 0.4, ink);
+  }
+
+  // beak
+  const bx0 = nx1 + Math.cos(neckAngle)*5;
+  const by0 = ny1 + Math.sin(neckAngle)*5;
+  const bx1 = bx0 + Math.cos(neckAngle)*(16+beakExtra);
+  const by1 = by0 + Math.sin(neckAngle)*(16+beakExtra);
+  brushLine(bx0,by0, bx1,by1, 3, 0.6, 'rgba(200,150,40,0.98)');
+
+  // eye
+  ctx.beginPath();
+  ctx.fillStyle = '#f4ede0';
+  ctx.arc(nx1+1.5, ny1-1.5, 1.6, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.fillStyle = '#000';
+  ctx.arc(nx1+1.8, ny1-1.5, 0.9, 0, Math.PI*2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────
+// Oyster drawing
+// ─────────────────────────────────────────────────────────
+function drawOyster(o){
+  const wob = Math.sin(performance.now()/600 + o.seed)*0.8;
+  const x = o.x;
+  const y = o.y + wob;
+  const r = o.r;
+  ctx.save();
+  ctx.translate(x,y);
+
+  // ripple under
+  ctx.beginPath();
+  ctx.strokeStyle = 'rgba(44,90,122,0.18)';
+  ctx.lineWidth = 1;
+  ctx.ellipse(0, r*0.7, r*1.6, r*0.45, 0, 0, Math.PI*2);
+  ctx.stroke();
+
+  // shadow
+  ctx.beginPath();
+  ctx.fillStyle = 'rgba(0,0,0,0.10)';
+  ctx.ellipse(0, r*0.6, r*1.1, r*0.3, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  if (o.giant){
+    // giant: golden-glint, rougher edges
+    ctx.beginPath();
+    const grd = ctx.createRadialGradient(-r*0.2,-r*0.2,r*0.1,0,0,r);
+    grd.addColorStop(0,'rgba(150,120,50,0.95)');
+    grd.addColorStop(1,'rgba(60,40,15,0.95)');
+    ctx.fillStyle = grd;
+    ctx.ellipse(0,0,r,r*0.9,0.1,0,Math.PI*2);
+    ctx.fill();
+    // ridges
+    ctx.strokeStyle = 'rgba(20,10,0,0.4)';
+    ctx.lineWidth = 1;
+    for (let i=0;i<5;i++){
+      ctx.beginPath();
+      ctx.ellipse(0,0,r*(0.4+i*0.13), r*(0.36+i*0.12), 0.1, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    // glint
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(255,230,150,0.45)';
+    ctx.ellipse(-r*0.3,-r*0.3, r*0.25, r*0.12, -0.5, 0, Math.PI*2);
+    ctx.fill();
+    // warning aura
+    if (o.flash>0){
+      ctx.beginPath();
+      ctx.strokeStyle = `rgba(124,29,29,${o.flash*0.7})`;
+      ctx.lineWidth = 2;
+      ctx.ellipse(0,0,r*1.3, r*1.15, 0,0,Math.PI*2);
+      ctx.stroke();
+    }
+  } else {
+    // small oyster: simple ink blot
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(40,30,20,0.92)';
+    ctx.ellipse(0,0,r,r*0.85, o.seed%1.0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = 'rgba(255,240,210,0.18)';
+    ctx.ellipse(-r*0.3,-r*0.3,r*0.28,r*0.18,0,0,Math.PI*2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────
+// Fisherman silhouette drawing (top-right area, approaches)
+// ─────────────────────────────────────────────────────────
+function drawFisherman(){
+  // Position: starts off-screen right, walks toward heron
+  // fisher progress 0..1 → screen x from W*1.05 down to W*0.55 (he stops short of heron)
+  const startX = W*1.05;
+  const endX = W*0.50;
+  const fx = startX + (endX - startX)*STATE.fisher;
+  const fy = H*0.66;
+  const alpha = 0.30 + STATE.fisher*0.55;
+  const ink = `rgba(20,20,20,${alpha})`;
+  // body
+  ctx.save();
+  // legs
+  brushLine(fx,fy, fx-4, fy+H*0.10, 1.6, 1.0, ink);
+  brushLine(fx+2,fy, fx+5, fy+H*0.10, 1.6, 1.0, ink);
+  // torso (kimono/jacket cone)
+  ctx.beginPath();
+  ctx.fillStyle = ink;
+  ctx.moveTo(fx-9, fy);
+  ctx.lineTo(fx+10, fy);
+  ctx.lineTo(fx+5, fy-22);
+  ctx.lineTo(fx-5, fy-22);
+  ctx.closePath();
+  ctx.fill();
+  // head + hat (conical straw hat)
+  ctx.beginPath();
+  ctx.fillStyle = ink;
+  ctx.arc(fx, fy-30, 4, 0, Math.PI*2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.fillStyle = `rgba(150,120,80,${alpha})`;
+  ctx.moveTo(fx-12, fy-28);
+  ctx.lineTo(fx+12, fy-28);
+  ctx.lineTo(fx, fy-44);
+  ctx.closePath();
+  ctx.fill();
+  // pole/spear
+  brushLine(fx+8, fy-20, fx+38, fy-50, 1.4, 0.7, ink);
+  // basket
+  ctx.beginPath();
+  ctx.fillStyle = `rgba(90,60,30,${alpha})`;
+  ctx.ellipse(fx-12, fy-5, 6, 4, 0, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────
+// Score popups + ripples
+// ─────────────────────────────────────────────────────────
+function spawnPop(text, x, y, miss){
+  STATE.pops.push({text, x, y, t:0, miss:!!miss});
+}
+function drawPops(){
+  // We render to DOM for crisp text
+  // Actually keep it on canvas for unity:
+  ctx.save();
+  STATE.pops = STATE.pops.filter(p=>{
+    p.t += 16;
+    if (p.t>900) return false;
+    const a = p.t<200 ? p.t/200 : Math.max(0, 1 - (p.t-200)/700);
+    const dy = -Math.min(40, p.t*0.06);
+    ctx.font = '700 20px "Hiragino Mincho ProN", serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = p.miss
+      ? `rgba(124,29,29,${a})`
+      : `rgba(44,90,122,${a})`;
+    ctx.fillText(p.text, p.x, p.y + dy);
+    return true;
+  });
+  ctx.restore();
+}
+
+function spawnRipple(x,y,big){
+  STATE.ripples.push({x,y,r:0, max: big?42:24, t:0});
+}
+function drawRipples(){
+  ctx.save();
+  STATE.ripples = STATE.ripples.filter(r=>{
+    r.t += 16;
+    r.r = Math.min(r.max, r.t*0.07);
+    const a = Math.max(0, 1 - r.t/900);
+    ctx.beginPath();
+    ctx.strokeStyle = `rgba(44,90,122,${a*0.45})`;
+    ctx.lineWidth = 1.2;
+    ctx.ellipse(r.x, r.y, r.r, r.r*0.32, 0, 0, Math.PI*2);
+    ctx.stroke();
+    return r.t<1200;
+  });
+  ctx.restore();
+}
+
+// ─────────────────────────────────────────────────────────
+// Oyster spawn + update
+// ─────────────────────────────────────────────────────────
+let lastSpawn = 0;
+function maybeSpawnOyster(t){
+  if (STATE.phase!=='playing') return;
+  // spawn rate accelerates as time passes
+  const elapsed = STATE.elapsedMs;
+  const totalSpan = STATE.totalMs;
+  const ratio = Math.min(1, elapsed/totalSpan);
+  const interval = 720 - ratio*360;  // 720ms → 360ms
+  if (t - lastSpawn < interval) return;
+  lastSpawn = t;
+
+  // spawn oyster from right at random y in pecking band
+  const y = getShoreY() + 14 + Math.random()*(H*0.72 - getShoreY() - 14);
+  const giant = Math.random() < 0.16; // 16% giants
+  STATE.oysters.push({
+    x: W + 30,
+    y: y,
+    r: giant ? 26+Math.random()*5 : 13+Math.random()*4,
+    vx: -(1.0 + Math.random()*0.6) * (1 + ratio*0.6),
+    giant,
+    flash: giant ? 1 : 0,
+    seed: Math.random()*Math.PI*2,
+    age: 0,
+    dead:false,
+  });
+
+  // spawn ripple at entry
+  spawnRipple(W-20, y+8, false);
+}
+
+function updateOysters(dt){
+  STATE.oysters.forEach(o=>{
+    o.x += o.vx * (dt/16);
+    o.age += dt;
+    if (o.flash>0) o.flash = Math.max(0, o.flash - dt/600);
+    if (o.x < -40) o.dead = true;
+  });
+  STATE.oysters = STATE.oysters.filter(o=>!o.dead);
+}
+
+// ─────────────────────────────────────────────────────────
+// Tap handler
+// ─────────────────────────────────────────────────────────
+function tryPeck(px, py){
+  if (STATE.phase!=='playing') return;
+  // find oyster in range
+  // pecking range: extended cone around heron beak
+  const h = STATE.heron;
+  const heronX = h.x, heronY = h.y;
+  // Allow peck if tapped point is near an oyster within reach
+  let target = null;
+  let bestD = 1e9;
+  STATE.oysters.forEach(o=>{
+    const d = Math.hypot(o.x - px, o.y - py);
+    if (d < o.r + 18 && d < bestD){
+      // also limit to reasonable distance from heron (within reach)
+      const distFromHeron = Math.hypot(o.x - heronX, o.y - heronY);
+      if (distFromHeron < W*0.95){
+        bestD = d;
+        target = o;
+      }
+    }
+  });
+  if (!target) return;
+
+  // trigger peck animation
+  h.peckActive = true;
+  h.peckProgress = 0;
+  h.peckTargetX = target.x;
+  h.peckTargetY = target.y;
+
+  if (target.giant){
+    // TRAP
+    target.dead = true;
+    enterTrap();
+    spawnRipple(target.x, target.y, true);
+  } else {
+    // small: +10
+    STATE.score += 10;
+    STATE.small += 1;
+    target.dead = true;
+    spawnPop('+10', target.x, target.y);
+    spawnRipple(target.x, target.y, false);
+  }
+  updateHud();
+}
+
+function enterTrap(){
+  STATE.phase = 'trapped';
+  STATE.trapped += 1;
+  STATE.trapStart = performance.now();
+  STATE.trapMissed = 0;
+  STATE.trapMissedPts = 0;
+  document.getElementById('trapUi').classList.add('show');
+  document.getElementById('trapCounter').classList.add('show');
+}
+
+function letGo(){
+  if (STATE.phase!=='trapped') return;
+  STATE.released += 1;
+  const stuckMs = performance.now() - STATE.trapStart;
+  STATE.stuckMs += stuckMs;
+  STATE.totalMissed += STATE.trapMissed;
+  STATE.totalMissedPts += STATE.trapMissedPts;
+  STATE.phase = 'playing';
+  document.getElementById('trapUi').classList.remove('show');
+  document.getElementById('trapCounter').classList.remove('show');
+  spawnPop('—', STATE.heron.x+30, STATE.heron.y, true);
+  updateHud();
+}
+document.getElementById('trapBtn').addEventListener('click', letGo);
+document.getElementById('trapBtn').addEventListener('touchstart', e=>{e.preventDefault(); letGo();}, {passive:false});
+
+// ─────────────────────────────────────────────────────────
+// Tap input on canvas
+// ─────────────────────────────────────────────────────────
+function tapAt(clientX, clientY){
+  const r = cvs.getBoundingClientRect();
+  const x = clientX - r.left;
+  const y = clientY - r.top;
+  tryPeck(x,y);
+}
+cvs.addEventListener('touchstart', e=>{
+  e.preventDefault();
+  const t = e.touches[0];
+  if (t) tapAt(t.clientX, t.clientY);
+}, {passive:false});
+cvs.addEventListener('mousedown', e=>{
+  tapAt(e.clientX, e.clientY);
+});
+
+// ─────────────────────────────────────────────────────────
+// Trap loop: handle missed oysters + counter
+// ─────────────────────────────────────────────────────────
+function updateTrap(dt){
+  if (STATE.phase!=='trapped') return;
+  // count oysters that pass while trapped (small ones missed = lost opportunity)
+  STATE.oysters.forEach(o=>{
+    if (!o.dead && !o._countedAsMiss && o.x < STATE.heron.x + W*0.1){
+      // it's now beyond reach
+      o._countedAsMiss = true;
+      if (!o.giant){
+        STATE.trapMissed += 1;
+        STATE.trapMissedPts += 10;
+      }
+    }
+  });
+  // counter shows seconds stuck (rising tension)
+  const stuck = (performance.now() - STATE.trapStart)/1000;
+  document.getElementById('trapCounter').textContent = stuck.toFixed(1);
+  // increase fisher progress while trapped (much faster)
+  STATE.fisher = Math.min(1, STATE.fisher + dt/12000); // 12 seconds stuck = caught
+  if (STATE.fisher >= 1){
+    // GAME OVER — caught
+    STATE.caughtByFisher = true;
+    // also include this stuck time
+    STATE.stuckMs += performance.now() - STATE.trapStart;
+    STATE.totalMissed += STATE.trapMissed;
+    STATE.totalMissedPts += STATE.trapMissedPts;
+    endGame();
+  }
+}
+
+// ─────────────────────────────────────────────────────────
+// HUD updater
+// ─────────────────────────────────────────────────────────
+function updateHud(){
+  document.getElementById('scoreVal').textContent = STATE.score;
+  const remain = Math.max(0, Math.ceil((STATE.totalMs - STATE.elapsedMs)/1000));
+  const tv = document.getElementById('timeVal');
+  tv.textContent = remain;
+  tv.classList.toggle('warn', remain<=10);
+  document.getElementById('caughtSub').textContent = (lang==='ja'?'小さな牡蠣 ':'Small ') + STATE.small;
+  // fisher position label
+  let lbl;
+  if (STATE.fisher < 0.33) lbl = I18N[lang].fisherFar;
+  else if (STATE.fisher < 0.7) lbl = I18N[lang].fisherNear;
+  else lbl = I18N[lang].fisherClose;
+  document.getElementById('fisherSub').textContent = lbl;
+  // tide bar (separate from time — represents fisher progress for visibility)
+  document.getElementById('tideFill').style.width = (STATE.fisher*100)+'%';
+  // fisher warn banner
+  document.getElementById('fisherWarn').classList.toggle('show', STATE.fisher>0.6);
+}
+
+// ─────────────────────────────────────────────────────────
+// Main loop
+// ─────────────────────────────────────────────────────────
+let prevT = performance.now();
+function loop(){
+  const t = performance.now();
+  let dt = t - prevT;
+  if (dt > 100) dt = 100;
+  prevT = t;
+
+  if (STATE.phase==='playing' || STATE.phase==='trapped'){
+    if (STATE.phase==='playing'){
+      STATE.elapsedMs += dt;
+      // fisher slowly drifts back when free (forgiveness)
+      STATE.fisher = Math.max(0, STATE.fisher - dt/40000);
+    }
+    maybeSpawnOyster(t);
+    updateOysters(dt);
+    if (STATE.phase==='trapped') updateTrap(dt);
+    if (STATE.elapsedMs >= STATE.totalMs && STATE.phase!=='trapped'){
+      endGame();
+    }
+    updateHud();
+  }
+
+  // draw
+  drawBackground();
+  STATE.oysters.forEach(drawOyster);
+  drawRipples();
+  drawFisherman();
+  drawHeron();
+  drawPops();
+
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// ─────────────────────────────────────────────────────────
+// Start / End
+// ─────────────────────────────────────────────────────────
+function startGame(){
+  setHeronPos();
+  STATE.phase = 'playing';
+  STATE.score = 0;
+  STATE.small = 0;
+  STATE.trapped = 0;
+  STATE.released = 0;
+  STATE.stuckMs = 0;
+  STATE.fisher = 0;
+  STATE.elapsedMs = 0;
+  STATE.totalMissed = 0;
+  STATE.totalMissedPts = 0;
+  STATE.caughtByFisher = false;
+  STATE.oysters.length = 0;
+  STATE.ripples.length = 0;
+  STATE.pops.length = 0;
+  document.getElementById('banner').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('result').classList.remove('show');
+  document.querySelector('.lang-switch').classList.add('dim');
+  updateHud();
+}
+
+function endGame(){
+  STATE.phase = 'result';
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('trapUi').classList.remove('show');
+  document.getElementById('trapCounter').classList.remove('show');
+  document.getElementById('fisherWarn').classList.remove('show');
+  document.querySelector('.lang-switch').classList.remove('dim');
+  // Title varies based on outcome
+  const d = I18N[lang];
+  document.querySelector('#result h2').textContent = STATE.caughtByFisher ? d.capturedTitle : d.endTimeTitle;
+  document.getElementById('finalScore').textContent = STATE.score;
+  document.getElementById('statSmall').textContent = STATE.small;
+  document.getElementById('statTrapped').textContent = STATE.trapped;
+  document.getElementById('statStuckTime').textContent = (STATE.stuckMs/1000).toFixed(1);
+  document.getElementById('statReleased').textContent = STATE.released;
+  // compose compare lines from i18n templates with dynamic numbers
+  document.getElementById('compareL1').innerHTML = d.compareL1.replace('{m}', STATE.totalMissed);
+  document.getElementById('compareL2').innerHTML = d.compareL2.replace('{p}', STATE.totalMissedPts).replace('{a}', STATE.score);
+  // verdict
+  let v;
+  if (STATE.caughtByFisher) v = d.verdictCaught;
+  else if (STATE.trapped===0) v = d.verdictNoTrap;
+  else if (STATE.released===0) v = d.verdictRelease0;
+  else if (STATE.released===STATE.trapped) v = d.verdictReleaseAll;
+  else v = d.verdictReleaseSome;
+  document.getElementById('verdict').textContent = v;
+  document.getElementById('result').classList.add('show');
+}
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('againBtn').addEventListener('click', ()=>{
+  document.getElementById('banner').classList.remove('hidden');
+  document.getElementById('result').classList.remove('show');
+  STATE.phase = 'banner';
+});
+document.getElementById('hubBtn').addEventListener('click', ()=>{
+  window.location.href = 'https://pndshch.github.io/';
+});
+
+applyLang(lang);
+</script>
+</body>
+</html>
